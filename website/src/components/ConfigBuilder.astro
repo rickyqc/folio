@@ -205,6 +205,16 @@ const platforms = Object.entries(PLATFORMS).map(([id, p]) => ({
       </button>
     </div>
     <p class="status" data-status aria-live="polite"></p>
+    <details class="file share">
+      <summary>See your share card</summary>
+      <p class="share-hint">
+        The picture people see when you post your link in a message or on social media. Folio makes
+        it for you.
+      </p>
+      <div class="og-frame">
+        <div class="og" data-og></div>
+      </div>
+    </details>
     <details class="file">
       <summary>See the file</summary>
       <pre data-yaml></pre>
@@ -949,6 +959,67 @@ const platforms = Object.entries(PLATFORMS).map(([id, p]) => ({
 
   .file {
     width: 100%;
+  }
+
+  .share {
+    display: grid;
+    gap: 10px;
+  }
+
+  .share-hint {
+    margin: 10px 0 0;
+    font-size: 13px;
+    color: var(--muted);
+    text-align: center;
+  }
+
+  /* The real card is 1200×630; --u is one of its pixels at this width. */
+  .og-frame {
+    container-type: inline-size;
+    overflow: hidden;
+    border-radius: 14px;
+    box-shadow: 0 0 0 1px var(--hairline);
+  }
+
+  .og {
+    --u: calc(100cqw / 1200);
+    display: flex;
+    align-items: center;
+    aspect-ratio: 1200 / 630;
+    font-family:
+      Inter,
+      -apple-system,
+      BlinkMacSystemFont,
+      'Segoe UI',
+      sans-serif;
+  }
+
+  .og :global(.og-avatar) {
+    display: grid;
+    flex: none;
+    place-items: center;
+    border-radius: 50%;
+    font-weight: 600;
+  }
+
+  .og :global(.og-text) {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .og :global(.og-name),
+  .og :global(.og-bio) {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    overflow-wrap: anywhere;
+  }
+
+  .og :global(.og-host) {
+    align-self: flex-start;
+    border-radius: 999px;
+    font-weight: 600;
+    white-space: nowrap;
   }
 
   .file summary {

@@ -3,6 +3,18 @@
 import { readableTextOn } from '../../../src/lib/color.ts';
 import { FONT_STACKS } from '../../../src/lib/fonts.ts';
 import {
+  OG_AVATAR,
+  OG_BACKGROUND,
+  OG_GAP,
+  OG_MUTED,
+  OG_PADDING,
+  OG_TEXT,
+  OG_TEXT_WIDTH,
+  cardInitials,
+  mixWithWhite,
+  nameFontSize,
+} from '../../../src/lib/og-layout.ts';
+import {
   embedType,
   emptyState,
   fromConfig,
@@ -117,6 +129,7 @@ export function mountBuilder(root: HTMLElement): void {
   ) as PlatformWithIcon[];
   const form = root.querySelector('form') as HTMLFormElement;
   const preview = root.querySelector('[data-preview]') as HTMLElement;
+  const ogCard = root.querySelector<HTMLElement>('[data-og]');
   const yamlOut = root.querySelector('[data-yaml]') as HTMLElement;
   const status = root.querySelector('[data-status]') as HTMLElement;
   const socialList = root.querySelector('[data-list="socials"]') as HTMLElement;
@@ -311,6 +324,7 @@ export function mountBuilder(root: HTMLElement): void {
       <div class="bp-blocks">${blocks}</div>
       ${foot ? `<div class="bp-foot">${foot}</div>` : ''}
       <p class="bp-credit">Made with Folio</p>`;
+    if (ogCard) ogCard.innerHTML = shareCard(state);
   }
 
   function renderOutput(): Issue[] {
@@ -379,8 +393,11 @@ export function mountBuilder(root: HTMLElement): void {
         const checkbox = el instanceof HTMLInputElement && el.type === 'checkbox';
         // Unset hidden and dates are left out, so they never reach the YAML.
         if (checkbox) fields[key] = el.checked || undefined;
-        else if (key === 'from' || key === 'until') fields[key] = el.value || undefined;
-        else fields[key] = el.value;
+        else if (key === 'from' || key === 'until') {
+          fields[key] = el.value || undefined;
+          // Date pickers can keep focus after a pick, so a clash shows straight away.
+          touched.add(`item-${row.dataset['index']}-until`);
+        } else fields[key] = el.value;
         syncWhen(row, item);
       }
     } else if (el.name === 'accent') {
@@ -530,6 +547,43 @@ export function mountBuilder(root: HTMLElement): void {
 
   renderAll();
   mountPreviewSheet(root, () => avatarText(state));
+}
+
+/** n pixels of the real 1200×630 share card, at the preview's width. */
+const u = (n: number) => `calc(${n} * var(--u))`;
+
+/**
+ * The share card as HTML, laid out with the same numbers as og-image.ts. A photo lives in the
+ * owner's repo, so it shows as a camera; the real card uses the photo.
+ */
+function shareCard(state: BuilderState): string {
+  const name = state.name.trim() || 'Your Name';
+  const avatar = state.avatar.trim();
+  const accent = state.accent;
+  const onAccent = readableTextOn(accent);
+  const circle = `width:${u(OG_AVATAR)};height:${u(OG_AVATAR)}`;
+  const avatarHtml = isEmoji(avatar)
+    ? `<div class="og-avatar" style="${circle};background:${mixWithWhite(accent, 0.16)};font-size:${u(130)}">${escape(avatar)}</div>`
+    : avatar
+      ? `<div class="og-avatar" style="${circle};background:#e8e8ed;font-size:${u(96)}">📷</div>`
+      : `<div class="og-avatar" style="${circle};background:${accent};color:${onAccent};font-size:${u(88)}">${escape(cardInitials(name))}</div>`;
+  const keptUrl = state.kept?.site?.['url'];
+  let host = 'my-folio.vercel.app';
+  if (typeof keptUrl === 'string' && URL.canParse(keptUrl)) {
+    const url = new URL(keptUrl);
+    host = url.host + url.pathname.replace(/\/$/, '');
+  }
+  const bio = state.bio.trim()
+    ? `<div class="og-bio" style="font-size:${u(36)};color:${OG_MUTED};line-height:1.3;letter-spacing:-0.01em;-webkit-line-clamp:3">${escape(state.bio.trim())}</div>`
+    : '';
+  return `<div style="display:flex;align-items:center;width:100%;height:100%;padding:0 ${u(OG_PADDING)};gap:${u(OG_GAP)};background:${OG_BACKGROUND};color:${OG_TEXT}">
+    ${avatarHtml}
+    <div class="og-text" style="width:${u(OG_TEXT_WIDTH)};gap:${u(20)}">
+      <div class="og-name" style="font-size:${u(nameFontSize(name))};font-weight:600;letter-spacing:-0.03em;line-height:1.05;-webkit-line-clamp:2">${escape(name)}</div>
+      ${bio}
+      <div class="og-host" style="margin-top:${u(16)};padding:${u(12)} ${u(28)};background:${accent};color:${onAccent};font-size:${u(30)}">${escape(host)}</div>
+    </div>
+  </div>`;
 }
 
 /** What the avatar circle shows: the emoji, a camera for a photo, or initials. */

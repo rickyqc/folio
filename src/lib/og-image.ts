@@ -6,6 +6,22 @@ import { Resvg } from '@resvg/resvg-js';
 import satori from 'satori';
 import sharp from 'sharp';
 import { readableTextOn } from './color.ts';
+import {
+  OG_AVATAR as AVATAR,
+  OG_BACKGROUND,
+  OG_GAP as GAP,
+  OG_HEIGHT,
+  OG_MUTED,
+  OG_PADDING as PADDING,
+  OG_TEXT,
+  OG_TEXT_WIDTH as TEXT_WIDTH,
+  OG_WIDTH,
+  cardInitials as initials,
+  mixWithWhite,
+  nameFontSize,
+} from './og-layout.ts';
+
+export { OG_HEIGHT, OG_WIDTH, nameFontSize };
 
 export interface OgInput {
   name: string;
@@ -18,14 +34,6 @@ export interface OgInput {
   accent: string;
   publicDir: string;
 }
-
-export const OG_WIDTH = 1200;
-export const OG_HEIGHT = 630;
-
-const PADDING = 96;
-const AVATAR = 220;
-const GAP = 64;
-const TEXT_WIDTH = OG_WIDTH - PADDING * 2 - AVATAR - GAP;
 
 const require = createRequire(import.meta.url);
 
@@ -78,32 +86,6 @@ async function emojiDataUri(emoji: string): Promise<string | undefined> {
   } catch {
     return undefined;
   }
-}
-
-/** The accent tinted toward white, matching the page's emoji avatar background. */
-function mixWithWhite(hex: string, amount: number): string {
-  const h = hex.replace('#', '');
-  const full = h.length === 3 ? [...h].map((c) => c + c).join('') : h;
-  const channel = (i: number) => {
-    const v = parseInt(full.slice(i, i + 2), 16);
-    return Math.round(255 - (255 - v) * amount);
-  };
-  return `rgb(${channel(0)}, ${channel(2)}, ${channel(4)})`;
-}
-
-/** Long names step down in size so they fit in two lines beside the avatar. */
-export function nameFontSize(name: string): number {
-  const length = [...name].length;
-  return length <= 18 ? 76 : length <= 28 ? 64 : 52;
-}
-
-function initials(name: string): string {
-  return name
-    .split(/\s+/)
-    .map((part) => part[0] ?? '')
-    .join('')
-    .slice(0, 2)
-    .toUpperCase();
 }
 
 type Node = { type: string; props: Record<string, unknown> };
@@ -170,9 +152,9 @@ export async function renderOgImage(input: OgInput): Promise<Buffer> {
       height: '100%',
       padding: `0 ${PADDING}px`,
       gap: GAP,
-      background: '#fbfbfd',
+      background: OG_BACKGROUND,
       fontFamily: 'Inter',
-      color: '#1d1d1f',
+      color: OG_TEXT,
     },
     [
       emojiNode ?? avatarNode,
@@ -196,7 +178,7 @@ export async function renderOgImage(input: OgInput): Promise<Buffer> {
                 'div',
                 {
                   fontSize: 36,
-                  color: '#6e6e73',
+                  color: OG_MUTED,
                   lineHeight: 1.3,
                   letterSpacing: '-0.01em',
                   lineClamp: 3,
