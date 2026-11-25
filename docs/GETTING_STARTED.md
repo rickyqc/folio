@@ -36,6 +36,8 @@ Vercel notices the change and rebuilds your page. Refresh it after about a minut
 
 **Page didn't change?** There's probably a typo in the file, and your old page stays up until it's fixed. Open your repository on GitHub: a red **✗** next to your latest commit means Folio found a problem. Click it, then **Details**, to see which line it's on and how to fix it. GitHub also emails you when this happens.
 
+**Yellow warnings?** If sample details are still in the file, like a link to `example.com`, `hi@example.com` or a social account pointing to a site's home page, your page still updates, and GitHub marks each leftover line with a yellow **!**. Click the check next to your commit to see them.
+
 > **Tip:** Rather not edit by hand? Copy the [AI prompt](AI_PROMPT.md) into Claude or ChatGPT with your details, and paste what it writes over the whole file.
 
 ### A few rules that keep the file happy
@@ -66,6 +68,8 @@ Your page comes with a few extras, made automatically:
 - **A QR code.** Open `your-page-address/qr.png` (e.g. `my-folio-abc123.vercel.app/qr.png`) and save it for business cards or posters. Print shops may ask for `qr.svg`, which stays sharp at any size.
 - **Short links** for print and saying out loud, like `your-page-address/shop`. See [redirects](CONFIG.md#redirects).
 - **A Share button**, if you want one: set `share: true` under `footer:`.
+
+Happy with it? [Post it in the showcase](https://github.com/rickyqc/folio/discussions/1) so others can see what Folio pages look like.
 
 ## 5. Optional: use your own domain
 

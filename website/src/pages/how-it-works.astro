@@ -4,7 +4,7 @@ import OneFile from '../components/OneFile.astro';
 import SiteFooter from '../components/SiteFooter.astro';
 import SiteNav from '../components/SiteNav.astro';
 import Layout from '../layouts/Layout.astro';
-import { CONFIG_DOCS_URL, CUSTOM_DOMAIN_URL, GUIDE_URL, UPDATING_URL } from '../site';
+import { CONFIG_DOCS_URL, CUSTOM_DOMAIN_URL, GUIDE_URL, SHOWCASE_URL, UPDATING_URL } from '../site';
 
 // What owners do once the page is live, each with an icon and a link to the details.
 const next = [
@@ -82,6 +82,10 @@ const next = [
             </li>
           ))}
         </ul>
+        <p class="showcase reveal">
+          Happy with your page? <a href={SHOWCASE_URL}>Post it in the showcase</a> so others can see
+          what Folio pages look like.
+        </p>
       </div>
     </section>
   </main>
@@ -90,6 +94,13 @@ const next = [
 </Layout>
 
 <style>
+  .showcase {
+    margin: 32px 0 0;
+    font-size: 17px;
+    color: var(--muted);
+    text-align: center;
+  }
+
   .next {
     display: grid;
     gap: 16px;

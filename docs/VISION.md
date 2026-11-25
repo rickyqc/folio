@@ -1,6 +1,6 @@
 # Folio — Product Vision
 
-Oct 27, 2026 · @Ricky
+Oct 27, 2026 · @Ricky · updated Nov 25, 2026 to match the decisions in CLAUDE.md and what shipped
 
 ## Vision
 
@@ -40,22 +40,25 @@ v1 ships a complete, beautiful page from a config file, with one-click deploy. E
 
 **Page content**
 
-- Profile: avatar, name, one-line bio, optional location and verified-style badge (cosmetic only).
+- Profile: avatar (a photo or an emoji), name, one-line bio, optional location. The verified-style badge was cut under "Fewer, better" (2026-10-27).
 - Links: title, URL, optional subtitle, optional icon, optional "featured" style for the one link that matters most.
 - Social row: icons for common platforms (Instagram, X, TikTok, YouTube, GitHub, LinkedIn, email, and more), drawn from the CC0 Simple Icons set.
 - Section headers to group links ("Listen", "Shop", "Work with me").
-- Embeds, limited to three: YouTube video, Spotify track or playlist, and an image card.
+- Embeds: YouTube video, Spotify, Apple Music and SoundCloud players, and an image card. Players load with the page; `embeds.loadOnTap` defers them until a tap.
+- A newsletter signup block (Buttondown, Kit, Mailchimp, Substack): a plain form posting to the service, no JavaScript.
+- Any block can be hidden, or shown only between two dates.
 
 **Look and feel**
 
-- 4 themes at launch: Light, Dark, Auto (follows the device), and one accent theme.
-- Accent color and button shape (rounded or pill) set in config.
+- Three modes: Light, Dark and Auto (follows the device), plus one accent color. There is no separate accent theme (2026-10-27).
+- Button shape (rounded or pill), an optional accent-tinted background, and a font choice (system, serif, rounded, mono; all built into visitors' devices).
 - Subtle, purposeful motion: soft fade-in on load, gentle press state. Respects reduced-motion settings.
 
 **Sharing and reach**
 
 - Auto-generated social preview image (the card shown when the link is shared on iMessage, X, Slack).
 - QR code for the page, downloadable as SVG and PNG.
+- Short links on the owner's domain (`redirects`), for print and QR codes.
 - "Save contact" button that downloads a vCard.
 - SEO basics: title, description, canonical URL, sitemap.
 
@@ -95,7 +98,7 @@ Developers can instead clone, run `npm install` and `npm run dev`, and see chang
 4. Featured link, if set, visually emphasized.
 5. Link buttons and section headers, in config order.
 6. Embeds, inline where they appear in config.
-7. Footer: "Save contact" and "Share" (native share sheet on mobile, copy link on desktop), plus a small optional "Made with Folio" credit the owner can turn off.
+7. Footer: "Save contact" and, if turned on, "Share" (native share sheet on mobile, copy link on desktop; the only script Folio can add), plus a small optional "Made with Folio" credit the owner can turn off.
 
 ## Design language
 
@@ -165,7 +168,7 @@ footer:
   credit: true
 ```
 
-Supported `blocks` types in v1: `link`, `header`, `youtube`, `spotify`, `image`.
+Supported `blocks` types in v1: `link`, `header`, `youtube`, `spotify`, `applemusic`, `soundcloud`, `image`, `signup`. At most one featured link shows at a time.
 
 ## Technical architecture
 
@@ -196,7 +199,7 @@ folio/
 ├── src/
 │   ├── config/              # Zod schema, loader, error formatting
 │   ├── components/          # Profile, LinkButton, SocialRow, Header, embeds
-│   ├── themes/              # light, dark, accent token sets
+│   ├── themes/              # design tokens: light and dark, tinted by the accent
 │   ├── lib/                 # og-image, qr, vcard, icons
 │   └── pages/index.astro
 ├── tests/
