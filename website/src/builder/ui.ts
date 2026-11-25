@@ -11,12 +11,14 @@ import {
   toYaml,
   validate,
   isImageFile,
+  showingLabel,
   withLinkScheme,
   withScheme,
   type BuilderState,
   type Issue,
   type Item,
   type Platform,
+  type Showing,
 } from './model';
 import { parseYamlLite } from './yaml-lite';
 
@@ -39,6 +41,30 @@ const TEMPLATES: Record<Item['kind'], string> = {
   image: 'tpl-image',
   kept: 'tpl-kept',
 };
+
+/** Blocks that get the "Hide or schedule" fields. Images and kept blocks are edited on GitHub. */
+const SCHEDULABLE = new Set<Item['kind']>(['link', 'header', 'embed']);
+
+/** Shows what's set in a block's "Hide or schedule" summary, and opens it when anything is. */
+function syncWhen(row: HTMLElement, item: Showing, open = false): void {
+  const when = row.querySelector<HTMLDetailsElement>('.when');
+  if (!when) return;
+  const label = showingLabel(item);
+  when.classList.toggle('is-set', !!label);
+  (when.querySelector('[data-when-label]') as HTMLElement).textContent = label
+    ? `${label} · change`
+    : 'Hide or schedule';
+  if (open && label) when.open = true;
+}
+
+/** The visitor's time zone, so scheduled blocks change at their midnight, not UTC's. */
+function browserTimeZone(): string {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone;
+  } catch {
+    return 'UTC'; // The schema's default, so nothing is written.
+  }
+}
 
 function load(): BuilderState {
   try {
@@ -103,6 +129,7 @@ export function mountBuilder(root: HTMLElement): void {
   const importError = root.querySelector('[data-import-error]') as HTMLElement;
 
   let state = load();
+  state.timezone ??= browserTimeZone();
   // Errors show for fields someone has left, or everywhere after they try to copy.
   const touched = new Set<string>();
   let attempted = false;
@@ -181,6 +208,10 @@ export function mountBuilder(root: HTMLElement): void {
       ...state.items.map((item, i) => {
         const row = template(TEMPLATES[item.kind]).cloneNode(true) as HTMLElement;
         row.dataset['index'] = String(i);
+        if (SCHEDULABLE.has(item.kind)) {
+          const main = row.querySelector('.item-main') as HTMLElement;
+          main.insertBefore(template('tpl-when').cloneNode(true), main.querySelector('.error'));
+        }
         for (const el of row.querySelectorAll<HTMLElement>('[data-text]')) {
           el.textContent = String(
             (item as unknown as Record<string, string>)[el.dataset['text'] ?? ''] ?? '',
@@ -188,9 +219,12 @@ export function mountBuilder(root: HTMLElement): void {
         }
         for (const input of row.querySelectorAll<HTMLInputElement>('input[data-key]')) {
           const key = input.dataset['key'] as keyof Item;
-          input.value = String((item as unknown as Record<string, string>)[key] ?? '');
+          const value = (item as unknown as Record<string, string | boolean>)[key];
+          if (input.type === 'checkbox') input.checked = value === true;
+          else input.value = String(value ?? '');
           input.dataset['field'] = `item-${i}-${key}`;
         }
+        syncWhen(row, item, true);
         const star = row.querySelector<HTMLButtonElement>('[data-action="feature"]');
         star?.setAttribute('aria-pressed', String(state.featured === i));
         (row.querySelector('[data-action="up"]') as HTMLButtonElement).disabled = i === 0;
@@ -222,39 +256,46 @@ export function mountBuilder(root: HTMLElement): void {
       .map((p) => svg(p.icon))
       .join('');
 
+    // Hidden blocks stay off the preview, as on the page. Dated ones show with their dates.
     const filled = state.items
       .map((item, i) => ({ item, i }))
-      .filter(({ item }) => hasContent(item));
+      .filter(({ item }) => hasContent(item) && !item.hidden);
     const blocks = filled.length
       ? filled
           .map(({ item, i }) => {
-            if (item.kind === 'header') return `<p class="bp-header">${escape(item.title)}</p>`;
-            if (item.kind === 'kept') return `<div class="bp-media">✉️ ${escape(item.label)}</div>`;
-            if (item.kind === 'image') {
-              return `<div class="bp-media">🖼️ ${escape(item.caption || item.alt)}</div>`;
-            }
-            if (item.kind === 'embed') {
-              const kind = embedType(item.url);
-              const label = kind ? EMBED_LABELS[kind] : '▶';
-              const title = item.title.trim() ? ` · ${escape(item.title)}` : '';
-              return `<div class="bp-media">${label}${title}</div>`;
-            }
-            const iconValue = item.icon.trim();
-            const platform = platforms.find((p) => p.id === iconValue);
-            const icon = platform
-              ? `<span class="bp-icon">${svg(platform.icon)}</span>`
-              : isEmoji(iconValue)
-                ? `<span class="bp-icon">${escape(iconValue)}</span>`
-                : isImageFile(iconValue)
-                  ? // The picture lives in the owner's repo, so the preview shows where it goes.
-                    `<span class="bp-icon bp-thumb" title="${escape(iconValue)}"></span>`
-                  : '';
-            const sub = item.subtitle.trim() ? `<small>${escape(item.subtitle)}</small>` : '';
-            const featured = state.featured === i ? ' is-featured' : '';
-            return `<div class="bp-link${featured}">${icon}${escape(item.title)}${sub}</div>`;
+            const dates = showingLabel(item);
+            const tag = dates ? `<span class="bp-when">${escape(dates)}</span>` : '';
+            return tag + blockHtml(item, i);
           })
           .join('')
       : `<div class="bp-link is-featured bp-placeholder">Your first link</div><div class="bp-link bp-placeholder">Another link</div>`;
+
+    function blockHtml(item: Item, i: number): string {
+      if (item.kind === 'header') return `<p class="bp-header">${escape(item.title)}</p>`;
+      if (item.kind === 'kept') return `<div class="bp-media">✉️ ${escape(item.label)}</div>`;
+      if (item.kind === 'image') {
+        return `<div class="bp-media">🖼️ ${escape(item.caption || item.alt)}</div>`;
+      }
+      if (item.kind === 'embed') {
+        const kind = embedType(item.url);
+        const label = kind ? EMBED_LABELS[kind] : '▶';
+        const title = item.title.trim() ? ` · ${escape(item.title)}` : '';
+        return `<div class="bp-media">${label}${title}</div>`;
+      }
+      const iconValue = item.icon.trim();
+      const platform = platforms.find((p) => p.id === iconValue);
+      const icon = platform
+        ? `<span class="bp-icon">${svg(platform.icon)}</span>`
+        : isEmoji(iconValue)
+          ? `<span class="bp-icon">${escape(iconValue)}</span>`
+          : isImageFile(iconValue)
+            ? // The picture lives in the owner's repo, so the preview shows where it goes.
+              `<span class="bp-icon bp-thumb" title="${escape(iconValue)}"></span>`
+            : '';
+      const sub = item.subtitle.trim() ? `<small>${escape(item.subtitle)}</small>` : '';
+      const featured = state.featured === i ? ' is-featured' : '';
+      return `<div class="bp-link${featured}">${icon}${escape(item.title)}${sub}</div>`;
+    }
 
     const foot = [state.vcard && 'Save contact', state.share && 'Share']
       .filter(Boolean)
@@ -331,8 +372,17 @@ export function mountBuilder(root: HTMLElement): void {
         placeholderFor(row.querySelector('input') as HTMLInputElement, el.value);
       } else social.value = el.value;
     } else if (row && itemList.contains(row)) {
-      const item = state.items[Number(row.dataset['index'])] as Record<string, string> | undefined;
-      if (item && el.dataset['key']) item[el.dataset['key']] = el.value;
+      const item = state.items[Number(row.dataset['index'])];
+      const key = el.dataset['key'];
+      if (item && key) {
+        const fields = item as unknown as Record<string, string | boolean | undefined>;
+        const checkbox = el instanceof HTMLInputElement && el.type === 'checkbox';
+        // Unset hidden and dates are left out, so they never reach the YAML.
+        if (checkbox) fields[key] = el.checked || undefined;
+        else if (key === 'from' || key === 'until') fields[key] = el.value || undefined;
+        else fields[key] = el.value;
+        syncWhen(row, item);
+      }
     } else if (el.name === 'accent') {
       state.accent = el.value;
     } else if (el.name === 'accentCustom') {
@@ -420,7 +470,7 @@ export function mountBuilder(root: HTMLElement): void {
       renderItems();
     } else if (action === 'reset') {
       if (!confirm('Clear everything and start over?')) return;
-      state = emptyState();
+      state = { ...emptyState(), timezone: browserTimeZone() };
       touched.clear();
       attempted = false;
       status.textContent = '';
@@ -434,7 +484,7 @@ export function mountBuilder(root: HTMLElement): void {
     } else if (action === 'import') {
       try {
         const loaded = fromConfig(parseYamlLite(importText.value), platforms);
-        state = loaded.state;
+        state = { ...loaded.state, timezone: browserTimeZone() };
         touched.clear();
         attempted = false;
         fillForm();

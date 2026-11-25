@@ -9,6 +9,7 @@ import {
   emptyState,
   fromConfig,
   scalar,
+  showingLabel,
   toYaml,
   validate,
   withScheme,
@@ -398,5 +399,65 @@ describe('loading an existing config', () => {
     expect(skipped).toEqual(['socials: myspace', 'a block of type “map”', 'extra']);
     expect(() => fromConfig(parseYamlLite('hello: world\n'), platforms)).toThrow(/no profile/);
     expect(() => fromConfig(parseYamlLite('just text\n'), platforms)).toThrow(/^Line 1:/);
+  });
+});
+
+describe('hiding and scheduling in the builder', () => {
+  const link = {
+    kind: 'link' as const,
+    title: 'Shop',
+    url: 'https://a.com',
+    subtitle: '',
+    icon: '',
+  };
+
+  it('writes hidden and dates that pass the real validator', () => {
+    const s = state({
+      name: 'Sam',
+      featured: null,
+      items: [
+        { ...link, hidden: true },
+        { ...link, title: 'Sale', from: '2026-12-01', until: '2026-12-24' },
+        { kind: 'header', title: 'Later', from: '2027-01-01' },
+      ],
+    });
+    expect(validate(s, platforms)).toEqual([]);
+    const yaml = toYaml(s);
+    expect(yaml).toContain('    hidden: true');
+    expect(yaml).toContain('    from: "2026-12-01"\n    until: "2026-12-24"');
+    const config = parseConfig(yaml, { publicDir, now: new Date('2026-12-10') });
+    expect(config.blocks.map((b) => ('title' in b ? b.title : ''))).toEqual(['Sale']);
+  });
+
+  it('flags a last day before the first, on the last day', () => {
+    const s = state({
+      name: 'Sam',
+      items: [{ ...link, from: '2026-12-24', until: '2026-12-01' }],
+    });
+    expect(validate(s, platforms)).toEqual([
+      { field: 'item-0-until', message: expect.stringMatching(/before the first/) },
+    ]);
+  });
+
+  it('adds the owner’s time zone once a block has a date, and only then', () => {
+    const plain = state({ name: 'Sam', timezone: 'America/New_York', items: [link] });
+    expect(toYaml(plain)).not.toContain('timezone');
+
+    const dated = state({ ...plain, items: [{ ...link, until: '2026-12-24' }] });
+    expect(toYaml(dated)).toContain('site:\n  timezone: America/New_York');
+    expect(build(dated).site.timezone).toBe('America/New_York');
+
+    // A time zone already in a loaded config wins, and UTC is the default anyway.
+    const kept = state({ ...dated, kept: { site: { timezone: 'Europe/London' } } });
+    expect(build(kept).site.timezone).toBe('Europe/London');
+    expect(toYaml(state({ ...dated, timezone: 'UTC' }))).not.toContain('timezone');
+  });
+
+  it('sums up when a block shows', () => {
+    expect(showingLabel({})).toBeNull();
+    expect(showingLabel({ hidden: true, from: '2026-12-01' })).toBe('Hidden');
+    expect(showingLabel({ from: '2026-12-01' })).toBe('From Dec 1');
+    expect(showingLabel({ until: '2026-12-24' })).toBe('Until Dec 24');
+    expect(showingLabel({ from: '2026-12-01', until: '2026-12-24' })).toBe('Dec 1 – Dec 24');
   });
 });

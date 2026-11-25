@@ -4,7 +4,7 @@
 import { FONT_STACKS } from '../../../src/lib/fonts.ts';
 import { PLATFORMS } from '../../../src/lib/socials.ts';
 import { ACCENTS, AVATARS } from '../builder/model';
-import { GUIDE_URL, NETLIFY_DEPLOY_URL, VERCEL_DEPLOY_URL } from '../site';
+import { CONFIG_DOCS_URL, GUIDE_URL, NETLIFY_DEPLOY_URL, VERCEL_DEPLOY_URL } from '../site';
 
 const platforms = Object.entries(PLATFORMS).map(([id, p]) => ({
   id,
@@ -418,6 +418,33 @@ const platforms = Object.entries(PLATFORMS).map(([id, p]) => ({
   </div>
 </template>
 
+<!-- Added to every link, heading and player by ui.ts. Opens itself when something is set. -->
+<template id="tpl-when">
+  <details class="when">
+    <summary data-when-label>Hide or schedule</summary>
+    <div class="when-body">
+      <label class="when-hide">
+        <input type="checkbox" data-key="hidden" />
+        <span>Hide for now. It stays here, off your page.</span>
+      </label>
+      <div class="when-dates">
+        <label>
+          <span>First day</span>
+          <input type="date" data-key="from" />
+        </label>
+        <label>
+          <span>Last day</span>
+          <input type="date" data-key="until" />
+        </label>
+      </div>
+      <p class="when-hint">
+        Leave a date empty for no limit. On Vercel or Netlify, dates need a deploy hook to change on
+        time: <a href={`${CONFIG_DOCS_URL}#hiding-and-scheduling`}>how to set it up</a>.
+      </p>
+    </div>
+  </details>
+</template>
+
 <template id="tpl-header">
   <div class="item item--header">
     <div class="item-main">
@@ -426,6 +453,7 @@ const platforms = Object.entries(PLATFORMS).map(([id, p]) => ({
         aria-label="Section heading"
         placeholder="Section heading, e.g. Shop"
       />
+      <small class="error" aria-live="polite"></small>
     </div>
     <div class="item-tools">
       <button type="button" class="icon-btn" data-action="up" aria-label="Move up">
@@ -996,6 +1024,62 @@ const platforms = Object.entries(PLATFORMS).map(([id, p]) => ({
     padding: 0;
   }
 
+  .when {
+    font-size: 14px;
+    color: var(--muted);
+  }
+
+  .when summary {
+    width: fit-content;
+    padding: 2px 0;
+    cursor: pointer;
+    font-weight: 500;
+  }
+
+  .when.is-set summary {
+    color: var(--text);
+  }
+
+  .when-body {
+    display: grid;
+    gap: 10px;
+    padding-top: 8px;
+  }
+
+  .when-hide {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .when-hide input {
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    accent-color: var(--button-bg);
+  }
+
+  .when-dates {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .when-dates label {
+    display: grid;
+    gap: 4px;
+  }
+
+  .when-hint {
+    margin: 0;
+    font-size: 13px;
+  }
+
+  .when-hint a {
+    color: inherit;
+    text-decoration: underline;
+  }
+
   .item-note {
     margin: 0;
     font-size: 15px;
@@ -1326,6 +1410,15 @@ const platforms = Object.entries(PLATFORMS).map(([id, p]) => ({
     font-weight: 600;
     color: var(--p-muted);
     text-align: left;
+  }
+
+  /* A scheduled block's dates, just above it. */
+  .bp :global(.bp-when) {
+    margin-bottom: -4px;
+    font-size: 10.5px;
+    font-weight: 500;
+    color: var(--p-muted);
+    text-align: center;
   }
 
   .bp :global(.bp-media) {

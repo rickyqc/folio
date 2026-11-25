@@ -8,6 +8,7 @@ import {
   parseYouTubeId,
 } from '../../../src/lib/embeds.ts';
 import { FONT_STACKS, type Font } from '../../../src/lib/fonts.ts';
+import { isDate, isTimeZone } from '../../../src/lib/schedule.ts';
 import { withLinkScheme, withScheme } from '../../../src/lib/urls.ts';
 
 /** A picture in the owner's public folder, used as a link button's icon. Mirrors the schema. */
@@ -23,7 +24,7 @@ export interface Platform {
   needsUrl: boolean;
 }
 
-/** A block's hidden, from and until settings. The builder has no fields for them yet, but keeps them. */
+/** A block's hidden, from and until settings (dates are YYYY-MM-DD). */
 export interface Showing {
   hidden?: boolean;
   from?: string;
@@ -80,6 +81,8 @@ export interface BuilderState {
   featured: number | null;
   vcard: boolean;
   share: boolean;
+  /** The owner's time zone, written as site.timezone once a block has a date. From the browser. */
+  timezone?: string;
   kept: Kept;
 }
 
@@ -174,7 +177,10 @@ export function validate(state: BuilderState, platforms: Platform[]): Issue[] {
   });
 
   state.items.forEach((item, i) => {
-    if (item.kind === 'header' || item.kind === 'image' || item.kind === 'kept') return;
+    if (item.kind === 'kept') return;
+    const dates = datesIssue(item);
+    if (dates) issues.push({ field: `item-${i}-until`, message: dates });
+    if (item.kind === 'header' || item.kind === 'image') return;
     if (item.kind === 'embed') {
       const url = withScheme(item.url);
       if (!url) {
@@ -217,6 +223,42 @@ export function validate(state: BuilderState, platforms: Platform[]): Issue[] {
     }
   });
   return issues;
+}
+
+/** What's wrong with a block's from and until dates, if anything. Mirrors the schema. */
+function datesIssue({ from, until }: Showing): string | null {
+  if ((from && !isDate(from)) || (until && !isDate(until))) {
+    return 'Write dates as year-month-day, like 2026-12-01.';
+  }
+  if (from && until && until < from) {
+    return 'The last day is before the first, so this would never show.';
+  }
+  return null;
+}
+
+const shortDate = (date: string) =>
+  new Date(`${date}T12:00:00Z`).toLocaleDateString('en', {
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  });
+
+/** A short summary of when a block shows, like "Dec 1 – Dec 24", or null when it always does. */
+export function showingLabel({ hidden, from, until }: Showing): string | null {
+  if (hidden) return 'Hidden';
+  const f = from && isDate(from) ? shortDate(from) : '';
+  const u = until && isDate(until) ? shortDate(until) : '';
+  if (f && u) return `${f} – ${u}`;
+  if (f) return `From ${f}`;
+  if (u) return `Until ${u}`;
+  return null;
+}
+
+/** The time zone to write as site.timezone: only when a block has a date and none is set yet. */
+function timezoneToAdd(state: BuilderState): string | null {
+  const tz = state.timezone;
+  if (!tz || tz === 'UTC' || !isTimeZone(tz) || state.kept?.site?.['timezone']) return null;
+  return state.items.some((item) => item.from || item.until) ? tz : null;
 }
 
 export type EmbedType = 'youtube' | 'spotify' | 'applemusic' | 'soundcloud';
@@ -297,10 +339,11 @@ function showingOf(b: YamlMap): Showing {
 export function toYaml(state: BuilderState): string {
   const avatar = state.avatar.trim();
   const kept = state.kept ?? {};
+  const timezone = timezoneToAdd(state);
   const out: string[] = [
     '# yaml-language-server: $schema=./folio.schema.json',
     '# Made with the Folio config builder. Every option: docs/CONFIG.md',
-    ...section('site', kept.site),
+    ...section('site', { ...kept.site, ...(timezone && { timezone }) }),
     '',
     'profile:',
     `  name: ${scalar(state.name || 'Your Name')}`,
