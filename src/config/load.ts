@@ -14,6 +14,7 @@ import { onPage } from '../lib/schedule.ts';
 import { signupForm, type SignupForm } from '../lib/signup.ts';
 import { PLATFORMS, isEmoji, isPlatform, resolveSocial, type Icon } from '../lib/socials.ts';
 import { FolioConfigError, issueToProblems, lineOf, type Problem } from './errors.ts';
+import { renderLeftovers, sampleLeftovers } from './leftovers.ts';
 import { configSchema, isImageFile, type FolioConfig } from './schema.ts';
 
 export const CONFIG_FILE = 'folio.config.yaml';
@@ -434,8 +435,15 @@ export function hostUrl(env: NodeJS.ProcessEnv = process.env): string | undefine
   );
 }
 
-/** Reads folio.config.yaml (or FOLIO_CONFIG, used by the end-to-end tests) from the project root. */
-export function loadConfig(root = process.cwd()): ResolvedConfig {
+/** Each build reads the config once per page, so leftover warnings print only the first time. */
+let warned = false;
+
+/**
+ * Reads folio.config.yaml (or FOLIO_CONFIG, used by the end-to-end tests) from the project root.
+ * Warns in the build log about details still left from the sample, unless `quiet`.
+ */
+export function loadConfig(options: { root?: string; quiet?: boolean } = {}): ResolvedConfig {
+  const root = options.root ?? process.cwd();
   const file = resolve(root, process.env['FOLIO_CONFIG'] ?? CONFIG_FILE);
   if (!existsSync(file)) {
     throw new FolioConfigError(
@@ -448,8 +456,15 @@ export function loadConfig(root = process.cwd()): ResolvedConfig {
       CONFIG_FILE,
     );
   }
-  return parseConfig(readFileSync(file, 'utf8'), {
+  const source = readFileSync(file, 'utf8');
+  const config = parseConfig(source, {
     publicDir: resolve(root, 'public'),
     fallbackUrl: hostUrl(),
   });
+  if (!options.quiet && !warned) {
+    warned = true;
+    const leftovers = sampleLeftovers(source);
+    if (leftovers.length) console.warn(`\n${renderLeftovers(leftovers)}\n`);
+  }
+  return config;
 }

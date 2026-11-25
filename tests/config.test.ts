@@ -30,7 +30,7 @@ function errorFor(yaml: string): string {
 describe('folio.config.yaml', () => {
   it('loads without errors', () => {
     // Runs against your own config too, so a mistake shows up as a failed check on GitHub.
-    const config = loadConfig(resolve(import.meta.dirname, '..'));
+    const config = loadConfig({ root: resolve(import.meta.dirname, '..') });
     expect(config.profile.name.length).toBeGreaterThan(0);
   });
 
