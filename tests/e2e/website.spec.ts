@@ -145,44 +145,51 @@ test('loading an existing config fills the builder and writes it back', async ({
   expect({ ...copied, blocks: [] }).toEqual({ ...original, blocks: [] });
 });
 
-test('blocks can be hidden or scheduled, and the share card follows the form', async ({ page }) => {
-  const builder = page.locator('.builder');
-  const preview = builder.locator('[data-preview]');
-  await builder.getByLabel('Name', { exact: true }).fill('Riley Chen');
-  await builder.getByLabel('Button text').nth(0).fill('Holiday sale');
-  await builder.getByLabel('Link', { exact: true }).nth(0).fill('https://example.com/sale');
-  await builder.getByLabel('Button text').nth(1).fill('Draft');
-  await builder.getByLabel('Link', { exact: true }).nth(1).fill('https://example.com/draft');
+// A fixed time zone, since the builder writes the visitor's own (and nothing for UTC, as on CI).
+test.describe('in New York', () => {
+  test.use({ timezoneId: 'America/New_York' });
 
-  const [sale, draft] = [
-    builder.locator('.item--link').nth(0),
-    builder.locator('.item--link').nth(1),
-  ];
-  await sale.getByText('Hide or schedule').click();
-  await sale.getByLabel('First day').fill('2026-12-24');
-  await sale.getByLabel('Last day').fill('2026-12-01');
-  await expect(sale.getByText(/last day is before the first/)).toBeVisible();
-  await sale.getByLabel('Last day').fill('2026-12-31');
-  await expect(sale.getByText(/last day is before the first/)).toBeHidden();
-  await expect(sale.locator('summary')).toContainText('Dec 24 – Dec 31');
-  await expect(preview.locator('.bp-when')).toHaveText('Dec 24 – Dec 31');
+  test('blocks can be hidden or scheduled, and the share card follows the form', async ({
+    page,
+  }) => {
+    const builder = page.locator('.builder');
+    const preview = builder.locator('[data-preview]');
+    await builder.getByLabel('Name', { exact: true }).fill('Riley Chen');
+    await builder.getByLabel('Button text').nth(0).fill('Holiday sale');
+    await builder.getByLabel('Link', { exact: true }).nth(0).fill('https://example.com/sale');
+    await builder.getByLabel('Button text').nth(1).fill('Draft');
+    await builder.getByLabel('Link', { exact: true }).nth(1).fill('https://example.com/draft');
 
-  await draft.getByText('Hide or schedule').click();
-  await draft.getByLabel(/Hide for now/).check();
-  await expect(preview).not.toContainText('Draft');
+    const [sale, draft] = [
+      builder.locator('.item--link').nth(0),
+      builder.locator('.item--link').nth(1),
+    ];
+    await sale.getByText('Hide or schedule').click();
+    await sale.getByLabel('First day').fill('2026-12-24');
+    await sale.getByLabel('Last day').fill('2026-12-01');
+    await expect(sale.getByText(/last day is before the first/)).toBeVisible();
+    await sale.getByLabel('Last day').fill('2026-12-31');
+    await expect(sale.getByText(/last day is before the first/)).toBeHidden();
+    await expect(sale.locator('summary')).toContainText('Dec 24 – Dec 31');
+    await expect(preview.locator('.bp-when')).toHaveText('Dec 24 – Dec 31');
 
-  const yaml = await builder.locator('[data-yaml]').textContent();
-  expect(yaml).toContain('    hidden: true');
-  expect(yaml).toMatch(/site:\n {2}timezone: \S+/);
-  const config = parseConfig(yaml ?? '', { publicDir, now: new Date('2026-12-25T12:00:00Z') });
-  expect(config.blocks).toMatchObject([{ title: 'Holiday sale' }]);
+    await draft.getByText('Hide or schedule').click();
+    await draft.getByLabel(/Hide for now/).check();
+    await expect(preview).not.toContainText('Draft');
 
-  await builder.getByText('See your share card').click();
-  const card = builder.locator('[data-og]');
-  await expect(card).toContainText('Riley Chen');
-  await expect(card).toContainText('my-folio.vercel.app');
-  await builder.getByLabel(/One line about you/).fill('Coffee and type');
-  await expect(card).toContainText('Coffee and type');
+    const yaml = await builder.locator('[data-yaml]').textContent();
+    expect(yaml).toContain('    hidden: true');
+    expect(yaml).toContain('site:\n  timezone: America/New_York');
+    const config = parseConfig(yaml ?? '', { publicDir, now: new Date('2026-12-25T12:00:00Z') });
+    expect(config.blocks).toMatchObject([{ title: 'Holiday sale' }]);
+
+    await builder.getByText('See your share card').click();
+    const card = builder.locator('[data-og]');
+    await expect(card).toContainText('Riley Chen');
+    await expect(card).toContainText('my-folio.vercel.app');
+    await builder.getByLabel(/One line about you/).fill('Coffee and type');
+    await expect(card).toContainText('Coffee and type');
+  });
 });
 
 test('a newsletter signup comes from the address people already have', async ({ page }) => {
