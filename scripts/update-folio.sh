@@ -37,10 +37,19 @@ excludes=(--exclude .git/ --exclude node_modules/ --exclude folio.config.yaml --
 
 rsync -a "${excludes[@]}" "$work/folio/" ./
 
+# Workflow files the release has that differ from this copy's, one Markdown line each: new or
+# changed, a link to the release's version, and what it does (from the file's opening comment).
 changed_workflows=""
 for file in "$work/folio/.github/workflows/"*; do
   name=".github/workflows/$(basename "$file")"
-  cmp -s "$file" "$name" 2>/dev/null || changed_workflows+="- \`$name\`"$'\n'
+  cmp -s "$file" "$name" 2>/dev/null && continue
+  status="changed"
+  [ -f "$name" ] || status="new"
+  # The opening comment's first paragraph, joined into one line.
+  about="$(awk '/^# ?[^ ]/ { sub(/^# ?/, ""); printf "%s%s", (n++ ? " " : ""), $0; next } { exit }' "$file")"
+  line="- **$status:** [\`$name\`](https://github.com/$UPSTREAM/blob/v$latest/$name)"
+  [ -n "$about" ] && line+=" — $about"
+  changed_workflows+="$line"$'\n'
 done
 changed_workflows="${changed_workflows%$'\n'}"
 
@@ -73,8 +82,11 @@ body_file="$work/body.md"
   echo "**To update:** check the preview your host builds for this pull request (Vercel and Netlify post a link below), then click **Merge pull request**. If you've changed Folio's code yourself, look over the file changes first."
   if [ -n "$changed_workflows" ]; then
     echo
-    echo "**Workflow files changed upstream** and need copying by hand (GitHub doesn't let automation edit them):"
+    echo "**Optional, by hand:** GitHub doesn't let automation edit workflow files, so these differ from Folio v$latest:"
+    echo
     echo "$changed_workflows"
+    echo
+    echo "To copy one: open its link, click **Copy raw file**, then in your repo open the same file (or **Add file → Create new file** with that exact name), select everything, paste and commit. If you changed a workflow yourself, compare before pasting."
   fi
   echo
   echo "## What's new"

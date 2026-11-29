@@ -7,6 +7,7 @@ Thanks for helping. Folio is small on purpose, so the best contributions make it
 - **Read the [product spec](docs/VISION.md).** Every change is checked against its five principles, in order: owned not rented, one config file, fewer but better, fast by default, private by default.
 - **Open an issue first** for anything bigger than a bug fix or a docs tweak, so we can agree it fits before you spend time on it.
 - **Looking for a place to start?** Try an issue labeled [good first issue](https://github.com/rickyqc/folio/labels/good%20first%20issue).
+- **Say you're on it.** Comment on the issue before you start, so nobody else builds the same thing in parallel.
 
 ## Set up
 
@@ -42,6 +43,8 @@ npm run test:e2e     # browser tests and screenshots (run `npx playwright instal
 ```
 
 CI also runs Lighthouse and requires 100 in every category (see `lighthouserc.json`).
+
+**Previews:** pull requests from forks don't get a Vercel preview straight away. The Vercel bot comments asking a maintainer to approve the deploy; that's expected, and you don't need to do anything. If your change is visible, attach the relevant screenshots from `test-results/screenshots/` (made by `npm run test:e2e`) so reviewers can see it sooner.
 
 ## House rules
 

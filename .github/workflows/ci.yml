@@ -1,3 +1,5 @@
+# Checks your folio.config.yaml on every commit, with a red ✗ or yellow warning on the line to fix.
+# The other steps test Folio itself.
 name: CI
 
 on:
