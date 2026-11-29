@@ -23,6 +23,8 @@ export interface Platform {
   example: string;
   /** True when the platform needs a full link rather than a username. */
   needsUrl: boolean;
+  /** The profile address with HANDLE for the username, e.g. https://instagram.com/HANDLE. */
+  profile?: string;
 }
 
 /** A block's hidden, from and until settings (dates are YYYY-MM-DD). */
@@ -600,4 +602,98 @@ export function fromConfig(
 
   for (const key of Object.keys(data)) if (!SECTIONS.includes(key)) skipped.push(key);
   return { state, skipped };
+}
+
+export interface PastedLinks {
+  links: { title: string; url: string }[];
+  socials: { platform: string; value: string }[];
+  /** Lines with no link in them, and no link on the next line to name. */
+  skipped: string[];
+}
+
+/** host/path without www., m. or a trailing slash, for comparing profile addresses. */
+function bare(url: string): string | null {
+  try {
+    const u = new URL(withScheme(url));
+    // URL lowercases the host; the path keeps its capitals, since usernames can have them.
+    return `${u.hostname.replace(/^(www|m)\./, '')}${u.pathname.replace(/\/$/, '')}`;
+  } catch {
+    return null;
+  }
+}
+
+/** The platform and username when a link is someone's profile, like instagram.com/jane. */
+function profileOf(url: string, platforms: Platform[]): { platform: string; value: string } | null {
+  const target = bare(url);
+  if (!target) return null;
+  for (const p of platforms) {
+    if (!p.profile?.includes('HANDLE') || p.profile.startsWith('mailto:')) continue;
+    const pattern = (bare(p.profile) ?? '')
+      .replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')
+      .replace(/handle/i, '([\\w.-]+)'); // Lowercased when it's in the host, like HANDLE.substack.com
+    const handle = new RegExp(`^${pattern}$`).exec(target)?.[1];
+    if (handle) return { platform: p.id, value: handle };
+  }
+  return null;
+}
+
+// A link inside a line: a web address (with or without https://), or mailto:, tel: or sms:.
+const LINK_IN_LINE =
+  /(?:https?:\/\/\S+|(?:mailto|tel|sms):\S+|(?:[\w-]+\.)+[a-z]{2,}(?:[/?#]\S*)?)$/i;
+const MARKDOWN_LINK = /^\[([^\]]+)\]\((\S+)\)$/;
+// Bullets and numbering in front of a line, and separators between a title and its link.
+const BULLET = /^(?:[-*•·]|\d+[.)])\s+/;
+const SEPARATOR = /[\s:|·•–—-]+$/;
+
+/**
+ * Turns a pasted list into link buttons and social accounts: "Title - link" (or with :, |, –),
+ * Markdown links, or a bare link under the line that names it. A profile link with no title of
+ * its own goes under socials instead, and so does an email address on its own.
+ */
+export function parseLinkList(text: string, platforms: Platform[]): PastedLinks {
+  const result: PastedLinks = { links: [], socials: [], skipped: [] };
+  const seen = new Set<string>();
+  let pending: string | null = null;
+
+  const flush = () => {
+    if (pending) result.skipped.push(pending);
+    pending = null;
+  };
+
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim().replace(BULLET, '');
+    if (!line) continue;
+    if (EMAIL.test(line)) {
+      flush();
+      if (!result.socials.some((s) => s.platform === 'email')) {
+        result.socials.push({ platform: 'email', value: line });
+      }
+      continue;
+    }
+    const markdown = MARKDOWN_LINK.exec(line);
+    const found = markdown ? null : LINK_IN_LINE.exec(line);
+    let url = markdown?.[2] ?? found?.[0];
+    let title = markdown?.[1] ?? (found ? line.slice(0, found.index).replace(SEPARATOR, '') : '');
+    if (!url) {
+      flush();
+      pending = line;
+      continue;
+    }
+
+    url = withLinkScheme(url);
+    const profile = title || pending ? null : profileOf(url, platforms);
+    if (profile) {
+      if (!result.socials.some((s) => s.platform === profile.platform))
+        result.socials.push(profile);
+      continue;
+    }
+    title ||= pending ?? bare(url) ?? url;
+    pending = null;
+    const key = bare(url) ?? url;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.links.push({ title, url });
+  }
+  flush();
+  return result;
 }

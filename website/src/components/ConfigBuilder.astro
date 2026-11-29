@@ -11,6 +11,8 @@ const platforms = Object.entries(PLATFORMS).map(([id, p]) => ({
   label: p.label,
   example: p.example,
   needsUrl: !('fromHandle' in p),
+  // Lets a pasted profile link go under socials: https://instagram.com/HANDLE.
+  ...('fromHandle' in p && { profile: p.fromHandle('HANDLE') }),
   icon: p.icon,
 }));
 ---
@@ -169,6 +171,9 @@ const platforms = Object.entries(PLATFORMS).map(([id, p]) => ({
         <button type="button" class="add" data-action="add-signup">
           + Add a newsletter signup
         </button>
+        <button type="button" class="add" data-action="open-paste">
+          + Paste a list of links
+        </button>
       </div>
     </fieldset>
 
@@ -267,6 +272,35 @@ const platforms = Object.entries(PLATFORMS).map(([id, p]) => ({
     <div class="import-actions">
       <button type="button" class="button" data-action="import">
         Load it
+      </button>
+      <form method="dialog">
+        <button type="submit" class="button button--quiet">
+          Cancel
+        </button>
+      </form>
+    </div>
+  </dialog>
+
+  <dialog class="import-sheet" data-paste-sheet aria-labelledby="paste-title">
+    <h3 id="paste-title">Paste a list of links</h3>
+    <p>
+      Moving from another link page, or have your links in a note? Paste them here, one per line,
+      like <b>Shop my prints - https://…</b>. A link on its own line takes the line above it as its
+      title, and profile links like instagram.com/you go under social accounts.
+    </p>
+    <textarea
+      data-paste-text
+      rows="10"
+      spellcheck="false"
+      autocapitalize="off"
+      aria-label="Your links, one per line"
+      aria-describedby="paste-error"
+      placeholder="Shop my prints - https://example.com/shop&#10;My newsletter&#10;https://example.com/news&#10;instagram.com/you"
+    ></textarea>
+    <small id="paste-error" class="error" data-paste-error aria-live="polite"></small>
+    <div class="import-actions">
+      <button type="button" class="button" data-action="paste">
+        Add them
       </button>
       <form method="dialog">
         <button type="submit" class="button button--quiet">

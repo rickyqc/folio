@@ -19,6 +19,7 @@ import {
   emptyState,
   fromConfig,
   hasContent,
+  parseLinkList,
   isEmoji,
   toYaml,
   validate,
@@ -148,6 +149,9 @@ export function mountBuilder(root: HTMLElement): void {
   const importSheet = root.querySelector('[data-import-sheet]') as HTMLDialogElement;
   const importText = root.querySelector('[data-import-text]') as HTMLTextAreaElement;
   const importError = root.querySelector('[data-import-error]') as HTMLElement;
+  const pasteSheet = root.querySelector('[data-paste-sheet]') as HTMLDialogElement;
+  const pasteText = root.querySelector('[data-paste-text]') as HTMLTextAreaElement;
+  const pasteError = root.querySelector('[data-paste-error]') as HTMLElement;
 
   let state = load();
   state.timezone ??= browserTimeZone();
@@ -501,6 +505,38 @@ export function mountBuilder(root: HTMLElement): void {
       status.textContent = '';
       fillForm();
       renderAll();
+      return;
+    } else if (action === 'open-paste') {
+      pasteError.textContent = '';
+      pasteSheet.showModal();
+      return;
+    } else if (action === 'paste') {
+      const { links, socials, skipped } = parseLinkList(pasteText.value, platforms);
+      if (!links.length && !socials.length) {
+        pasteError.textContent =
+          'No links found. Put each on its own line, like: Shop my prints - https://…';
+        return;
+      }
+      // Pasted rows replace the empty rows a new builder starts with.
+      const featuredItem = state.featured === null ? null : state.items[state.featured];
+      state.items = state.items.filter(hasContent);
+      state.featured = featuredItem ? state.items.indexOf(featuredItem) : null;
+      if (state.featured === -1) state.featured = null;
+      state.items.push(...links.map((l): Item => ({ kind: 'link', subtitle: '', icon: '', ...l })));
+      state.socials = state.socials.filter((s) => s.value.trim());
+      for (const social of socials) {
+        if (!state.socials.some((s) => s.platform === social.platform)) state.socials.push(social);
+      }
+      pasteSheet.close();
+      pasteText.value = '';
+      renderAll();
+      const added = [
+        links.length && `${links.length} link${links.length === 1 ? '' : 's'}`,
+        socials.length && `${socials.length} social account${socials.length === 1 ? '' : 's'}`,
+      ].filter(Boolean);
+      status.textContent = `Added ${added.join(' and ')}.${
+        skipped.length ? ` Left out lines with no link: ${skipped.join(', ')}.` : ''
+      } Check the titles, then tap ★ on your most important one.`;
       return;
     } else if (action === 'open-import') {
       importError.textContent = '';

@@ -8,6 +8,7 @@ import {
   AVATARS,
   emptyState,
   fromConfig,
+  parseLinkList,
   scalar,
   showingLabel,
   toYaml,
@@ -23,6 +24,7 @@ const platforms = Object.entries(PLATFORMS).map(([id, p]) => ({
   label: p.label,
   example: p.example,
   needsUrl: !('fromHandle' in p),
+  ...('fromHandle' in p && { profile: p.fromHandle('HANDLE') }),
 }));
 
 function state(overrides: Partial<BuilderState>): BuilderState {
@@ -530,5 +532,80 @@ describe('newsletter signups in the builder', () => {
     expect(parseConfig(toYaml(loaded), { publicDir, now })).toEqual(
       parseConfig(source, { publicDir, now }),
     );
+  });
+});
+
+describe('pasting a list of links', () => {
+  it('reads the usual ways people write a list', () => {
+    const { links, socials, skipped } = parseLinkList(
+      [
+        'Shop my prints - https://riley.shop/prints',
+        'Book a class: riley.studio/book',
+        'Podcast | https://pod.example.org/riley',
+        '[Portfolio](https://riley.dev/work)',
+        '',
+        'My newsletter',
+        'https://rileyreads.substack.com',
+        'https://riley.dev',
+        '• Tickets – https://tix.example.org/riley?ref=bio',
+        'just some words',
+      ].join('\n'),
+      platforms,
+    );
+    expect(links).toEqual([
+      { title: 'Shop my prints', url: 'https://riley.shop/prints' },
+      { title: 'Book a class', url: 'https://riley.studio/book' },
+      { title: 'Podcast', url: 'https://pod.example.org/riley' },
+      { title: 'Portfolio', url: 'https://riley.dev/work' },
+      { title: 'My newsletter', url: 'https://rileyreads.substack.com' },
+      { title: 'riley.dev', url: 'https://riley.dev' },
+      { title: 'Tickets', url: 'https://tix.example.org/riley?ref=bio' },
+    ]);
+    expect(socials).toEqual([]);
+    expect(skipped).toEqual(['just some words']);
+  });
+
+  it('puts profiles without a title under socials, and keeps titled ones as buttons', () => {
+    const { links, socials } = parseLinkList(
+      [
+        'https://www.instagram.com/rileymakes/',
+        'tiktok.com/@rileymakes',
+        'hi@riley.dev',
+        'Watch my latest video - https://youtube.com/@rileymakes',
+        'https://instagram.com/rileymakes',
+        'rileyreads.substack.com',
+        'linkedin.com/in/Riley-Chen',
+      ].join('\n'),
+      platforms,
+    );
+    expect(socials).toEqual([
+      { platform: 'instagram', value: 'rileymakes' },
+      { platform: 'tiktok', value: 'rileymakes' },
+      { platform: 'email', value: 'hi@riley.dev' },
+      { platform: 'substack', value: 'rileyreads' },
+      { platform: 'linkedin', value: 'Riley-Chen' },
+    ]);
+    // The repeated Instagram profile is dropped, not added twice.
+    expect(links).toEqual([
+      { title: 'Watch my latest video', url: 'https://youtube.com/@rileymakes' },
+    ]);
+  });
+
+  it('makes links the real validator accepts', () => {
+    const { links, socials } = parseLinkList(
+      'Shop - riley.shop\ninstagram.com/rileymakes\nCall me: tel:+15550100',
+      platforms,
+    );
+    const s = state({
+      name: 'Riley',
+      featured: null,
+      socials,
+      items: links.map((l) => ({ kind: 'link' as const, subtitle: '', icon: '', ...l })),
+    });
+    expect(validate(s, platforms)).toEqual([]);
+    expect(build(s).blocks.map((b) => ('url' in b ? b.url : ''))).toEqual([
+      'https://riley.shop',
+      'tel:+15550100',
+    ]);
   });
 });

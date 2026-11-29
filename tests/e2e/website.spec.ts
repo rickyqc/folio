@@ -215,6 +215,38 @@ test('a newsletter signup comes from the address people already have', async ({ 
   );
 });
 
+test('a pasted list of links fills in buttons and social accounts', async ({ page }) => {
+  const builder = page.locator('.builder');
+  const preview = builder.locator('[data-preview]');
+  await builder.getByLabel('Name', { exact: true }).fill('Riley Chen');
+  await builder.getByRole('button', { name: '+ Paste a list of links' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Paste a list of links' });
+  const box = sheet.getByLabel('Your links, one per line');
+
+  await box.fill('no links here');
+  await sheet.getByRole('button', { name: 'Add them' }).click();
+  await expect(sheet.getByText(/No links found/)).toBeVisible();
+
+  await box.fill(
+    'Shop my prints - riley.shop/prints\nMy newsletter\nhttps://rileyreads.substack.com\ninstagram.com/rileymakes\nhi@riley.dev',
+  );
+  await sheet.getByRole('button', { name: 'Add them' }).click();
+  await expect(sheet).toBeHidden();
+  await expect(builder.getByText(/Added 2 links and 2 social accounts/)).toBeVisible();
+  // The two empty rows a new builder starts with are replaced, not left above the new ones.
+  await expect(builder.getByLabel('Button text')).toHaveCount(2);
+  await expect(builder.getByLabel('Button text').first()).toHaveValue('Shop my prints');
+  await expect(preview.locator('.bp-link')).toHaveText(['Shop my prints', 'My newsletter']);
+  await expect(preview.locator('.bp-socials svg')).toHaveCount(2);
+
+  const yaml = await builder.locator('[data-yaml]').textContent();
+  const config = parseConfig(yaml ?? '', { publicDir });
+  expect(config.socials.map((s) => s.url)).toEqual([
+    'https://instagram.com/rileymakes',
+    'mailto:hi@riley.dev',
+  ]);
+});
+
 test('the hero leads to the builder, and search engines get a sitemap', async ({
   page,
   request,
