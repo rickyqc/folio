@@ -9,6 +9,7 @@ import {
 } from '../../../src/lib/embeds.ts';
 import { FONT_STACKS, type Font } from '../../../src/lib/fonts.ts';
 import { isDate, isTimeZone } from '../../../src/lib/schedule.ts';
+import { newsletterAddress, parseNewsletter, type Newsletter } from '../../../src/lib/signup.ts';
 import { withLinkScheme, withScheme } from '../../../src/lib/urls.ts';
 
 /** A picture in the owner's public folder, used as a link button's icon. Mirrors the schema. */
@@ -46,15 +47,10 @@ export type Item = (
   | { kind: 'embed'; url: string; title: string }
   /** Only from a loaded config. Kept as is, since images live in the repo, not the builder. */
   | { kind: 'image'; src: string; alt: string; url: string; caption: string }
-  /** A block the builder has no fields for (e.g. a signup form), written back unchanged. */
-  | { kind: 'kept'; type: string; label: string; fields: Record<string, string | boolean> }
+  /** A newsletter signup; the pasted address decides the service and account. */
+  | { kind: 'signup'; source: string; title: string; button: string }
 ) &
   Showing;
-
-/** Block types the builder carries through untouched, with how to describe them. */
-const KEPT_BLOCKS: Record<string, (b: Record<string, YamlValue>) => string> = {
-  signup: (b) => `Newsletter signup (${str(b['provider']) || 'provider not set'})`,
-};
 
 /** Settings from a loaded config that the builder has no fields for, written back unchanged. */
 export type Kept = Partial<
@@ -177,10 +173,21 @@ export function validate(state: BuilderState, platforms: Platform[]): Issue[] {
   });
 
   state.items.forEach((item, i) => {
-    if (item.kind === 'kept') return;
     const dates = datesIssue(item);
     if (dates) issues.push({ field: `item-${i}-until`, message: dates });
     if (item.kind === 'header' || item.kind === 'image') return;
+    if (item.kind === 'signup') {
+      if (item.source.trim() && !parseNewsletter(item.source)) {
+        issues.push({
+          field: `item-${i}-source`,
+          message:
+            'Paste your Buttondown, Kit, Mailchimp or Substack address, like janepark.substack.com.',
+        });
+      } else if (!item.source.trim() && item.title.trim()) {
+        issues.push({ field: `item-${i}-source`, message: 'Add your newsletter’s address.' });
+      }
+      return;
+    }
     if (item.kind === 'embed') {
       const url = withScheme(item.url);
       if (!url) {
@@ -300,8 +307,9 @@ export function hasContent(item: Item): boolean {
     case 'embed':
       return !!item.url.trim();
     case 'image':
-    case 'kept':
       return true;
+    case 'signup':
+      return !!item.source.trim();
     default:
       return !!(item.title.trim() && item.url.trim());
   }
@@ -388,11 +396,18 @@ export function toYaml(state: BuilderState): string {
         out.push(...showingLines(item));
         continue;
       }
-      if (item.kind === 'kept') {
-        out.push(`  - type: ${item.type}`);
-        for (const [key, value] of Object.entries(item.fields)) {
-          out.push(`    ${key}: ${typeof value === 'boolean' ? value : scalar(value)}`);
-        }
+      if (item.kind === 'signup') {
+        const n = parseNewsletter(item.source);
+        if (!n) continue;
+        out.push('  - type: signup', `    provider: ${n.provider}`);
+        out.push(
+          n.provider === 'mailchimp'
+            ? `    url: ${scalar(n.url)}`
+            : `    account: ${scalar(n.account)}`,
+        );
+        if (item.title.trim()) out.push(`    title: ${scalar(item.title)}`);
+        if (item.button.trim()) out.push(`    button: ${scalar(item.button)}`);
+        out.push(...showingLines(item));
         continue;
       }
       if (item.kind === 'image') {
@@ -546,15 +561,28 @@ export function fromConfig(
           ...showing,
         });
         break;
-      default: {
-        const type = str(b['type']);
-        const describe = KEPT_BLOCKS[type];
-        if (describe) {
-          const fields = scalars(b);
-          delete fields['type'];
-          state.items.push({ kind: 'kept', type, label: describe(b), fields });
-        } else skipped.push(`a block of type “${type || 'unknown'}”`);
+      case 'signup': {
+        const provider = str(b['provider']);
+        const account = str(b['account']);
+        const n: Newsletter | null =
+          provider === 'mailchimp'
+            ? parseNewsletter(str(b['url']))
+            : (provider === 'buttondown' || provider === 'kit' || provider === 'substack') &&
+                account
+              ? { provider, account }
+              : null;
+        state.items.push({
+          kind: 'signup',
+          // Anything the builder can't turn into an address shows as is, and validate flags it.
+          source: n ? newsletterAddress(n) : str(b['url']) || account,
+          title: str(b['title']),
+          button: str(b['button']),
+          ...showing,
+        });
+        break;
       }
+      default:
+        skipped.push(`a block of type “${str(b['type']) || 'unknown'}”`);
     }
   }
 

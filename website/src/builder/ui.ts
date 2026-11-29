@@ -51,11 +51,19 @@ const TEMPLATES: Record<Item['kind'], string> = {
   header: 'tpl-header',
   embed: 'tpl-embed',
   image: 'tpl-image',
-  kept: 'tpl-kept',
+  signup: 'tpl-signup',
 };
 
-/** Blocks that get the "Hide or schedule" fields. Images and kept blocks are edited on GitHub. */
-const SCHEDULABLE = new Set<Item['kind']>(['link', 'header', 'embed']);
+/** What each "+ Add" button adds to the list. */
+const NEW_ITEMS: Record<string, () => Item> = {
+  'add-link': () => ({ kind: 'link', title: '', url: '', subtitle: '', icon: '' }),
+  'add-header': () => ({ kind: 'header', title: '' }),
+  'add-embed': () => ({ kind: 'embed', url: '', title: '' }),
+  'add-signup': () => ({ kind: 'signup', source: '', title: '', button: '' }),
+};
+
+/** Blocks that get the "Hide or schedule" fields. Images are edited on GitHub. */
+const SCHEDULABLE = new Set<Item['kind']>(['link', 'header', 'embed', 'signup']);
 
 /** Shows what's set in a block's "Hide or schedule" summary, and opens it when anything is. */
 function syncWhen(row: HTMLElement, item: Showing, open = false): void {
@@ -285,7 +293,13 @@ export function mountBuilder(root: HTMLElement): void {
 
     function blockHtml(item: Item, i: number): string {
       if (item.kind === 'header') return `<p class="bp-header">${escape(item.title)}</p>`;
-      if (item.kind === 'kept') return `<div class="bp-media">✉️ ${escape(item.label)}</div>`;
+      if (item.kind === 'signup') {
+        const title = item.title.trim()
+          ? `<p class="bp-signup-title">${escape(item.title)}</p>`
+          : '';
+        const button = escape(item.button.trim() || 'Subscribe');
+        return `<div class="bp-signup">${title}<div class="bp-signup-row"><span>you@example.com</span><b>${button}</b></div></div>`;
+      }
       if (item.kind === 'image') {
         return `<div class="bp-media">🖼️ ${escape(item.caption || item.alt)}</div>`;
       }
@@ -449,14 +463,8 @@ export function mountBuilder(root: HTMLElement): void {
       state.socials.push({ platform: next ?? 'website', value: '' });
       renderSocials();
       (socialList.lastElementChild?.querySelector('input') as HTMLInputElement | null)?.focus();
-    } else if (action === 'add-link' || action === 'add-header' || action === 'add-embed') {
-      state.items.push(
-        action === 'add-link'
-          ? { kind: 'link', title: '', url: '', subtitle: '', icon: '' }
-          : action === 'add-embed'
-            ? { kind: 'embed', url: '', title: '' }
-            : { kind: 'header', title: '' },
-      );
+    } else if (action && action in NEW_ITEMS) {
+      state.items.push(NEW_ITEMS[action]?.() as Item);
       renderItems();
       (itemList.lastElementChild?.querySelector('input') as HTMLInputElement | null)?.focus();
     } else if (action === 'remove') {

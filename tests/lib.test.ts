@@ -22,7 +22,7 @@ import {
   spotifyHeight,
 } from '../src/lib/embeds.ts';
 import { PLATFORM_IDS, resolveSocial } from '../src/lib/socials.ts';
-import { signupForm } from '../src/lib/signup.ts';
+import { newsletterAddress, parseNewsletter, signupForm } from '../src/lib/signup.ts';
 import { withLinkScheme, withScheme } from '../src/lib/urls.ts';
 import { buildVCard } from '../src/lib/vcard.ts';
 
@@ -330,5 +330,67 @@ describe('fontStyle', () => {
     expect(fontStyle('mono')).toMatch(/monospace$/);
     // Rounded falls back to the system font where the device has no rounded face.
     expect(fontStyle('rounded')).toContain(FONT_STACKS.system);
+  });
+});
+
+describe('parseNewsletter', () => {
+  it('works out the service and account from the address people already have', () => {
+    expect(parseNewsletter('janepark.substack.com')).toEqual({
+      provider: 'substack',
+      account: 'janepark',
+    });
+    expect(parseNewsletter('https://janepark.substack.com/p/hello')).toEqual({
+      provider: 'substack',
+      account: 'janepark',
+    });
+    expect(parseNewsletter('https://buttondown.com/janepark')).toEqual({
+      provider: 'buttondown',
+      account: 'janepark',
+    });
+    expect(parseNewsletter('buttondown.email/janepark/archive')).toEqual({
+      provider: 'buttondown',
+      account: 'janepark',
+    });
+    expect(parseNewsletter('https://buttondown.com/api/emails/embed-subscribe/janepark')).toEqual({
+      provider: 'buttondown',
+      account: 'janepark',
+    });
+    expect(parseNewsletter('https://app.kit.com/forms/1234567/subscriptions')).toEqual({
+      provider: 'kit',
+      account: '1234567',
+    });
+    expect(parseNewsletter('https://app.convertkit.com/forms/1234567')).toEqual({
+      provider: 'kit',
+      account: '1234567',
+    });
+    const mc = 'https://jane.us21.list-manage.com/subscribe/post?u=abc&id=def';
+    expect(parseNewsletter(mc)).toEqual({ provider: 'mailchimp', url: mc });
+  });
+
+  it('turns down addresses it can’t sign people up with', () => {
+    for (const bad of [
+      '',
+      'substack.com',
+      'https://buttondown.com/',
+      'https://kit.com/janepark',
+      'https://mailchimp.com/',
+      'https://example.com/newsletter',
+    ]) {
+      expect(parseNewsletter(bad), bad).toBeNull();
+    }
+  });
+
+  it('writes each one back as an address that parses the same', () => {
+    for (const source of [
+      { provider: 'substack' as const, account: 'janepark' },
+      { provider: 'buttondown' as const, account: 'janepark' },
+      { provider: 'kit' as const, account: '1234567' },
+      {
+        provider: 'mailchimp' as const,
+        url: 'https://jane.us21.list-manage.com/subscribe/post?u=abc&id=def',
+      },
+    ]) {
+      expect(parseNewsletter(newsletterAddress(source))).toEqual(source);
+    }
   });
 });

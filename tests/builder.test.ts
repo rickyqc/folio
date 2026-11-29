@@ -344,7 +344,7 @@ describe('loading an existing config', () => {
     expect(loaded.items.map((i) => i.kind)).toEqual([
       'link',
       'link',
-      'kept',
+      'signup',
       'link',
       'header',
       'link',
@@ -459,5 +459,76 @@ describe('hiding and scheduling in the builder', () => {
     expect(showingLabel({ from: '2026-12-01' })).toBe('From Dec 1');
     expect(showingLabel({ until: '2026-12-24' })).toBe('Until Dec 24');
     expect(showingLabel({ from: '2026-12-01', until: '2026-12-24' })).toBe('Dec 1 – Dec 24');
+  });
+});
+
+describe('newsletter signups in the builder', () => {
+  const signup = (source: string, extra = {}) =>
+    state({
+      name: 'Sam',
+      featured: null,
+      items: [{ kind: 'signup', source, title: '', button: '', ...extra }],
+    });
+
+  it('turns the pasted address into a block the real validator accepts', () => {
+    for (const [source, expected] of [
+      ['janepark.substack.com', { action: 'https://janepark.substack.com/subscribe' }],
+      ['buttondown.com/janepark', { action: expect.stringContaining('/janepark') }],
+      ['https://app.kit.com/forms/1234567', { field: 'email_address' }],
+      [
+        'https://jane.us21.list-manage.com/subscribe/post?u=abc&id=def',
+        { field: 'EMAIL', action: expect.stringContaining('list-manage.com') },
+      ],
+    ] as const) {
+      const s = signup(source, { title: 'Get my letter', button: 'Join' });
+      expect(validate(s, platforms), source).toEqual([]);
+      expect(build(s).blocks[0], source).toMatchObject({
+        type: 'signup',
+        title: 'Get my letter',
+        button: 'Join',
+        ...expected,
+      });
+    }
+  });
+
+  it('asks for an address it can use', () => {
+    expect(validate(signup('https://example.com/news'), platforms)).toEqual([
+      {
+        field: 'item-0-source',
+        message: expect.stringMatching(/Buttondown, Kit, Mailchimp or Substack/),
+      },
+    ]);
+    expect(validate(signup('', { title: 'News' }), platforms)).toEqual([
+      { field: 'item-0-source', message: 'Add your newsletter’s address.' },
+    ]);
+    // An empty signup is left out, like an empty link.
+    expect(toYaml(signup(''))).not.toContain('signup');
+  });
+
+  it('loads every service back as an address, and writes the same block', () => {
+    const source = [
+      'profile:',
+      '  name: Sam',
+      'blocks:',
+      '  - type: signup',
+      '    provider: kit',
+      "    account: '1234567'",
+      '    button: Join',
+      '    until: 2026-12-24',
+      '  - type: signup',
+      '    provider: mailchimp',
+      '    url: https://jane.us21.list-manage.com/subscribe/post?u=abc&id=def',
+      '',
+    ].join('\n');
+    const { state: loaded, skipped } = fromConfig(parseYamlLite(source), platforms);
+    expect(skipped).toEqual([]);
+    expect(loaded.items).toMatchObject([
+      { kind: 'signup', source: 'app.kit.com/forms/1234567', button: 'Join', until: '2026-12-24' },
+      { kind: 'signup', source: expect.stringContaining('list-manage.com') },
+    ]);
+    const now = new Date('2026-12-01');
+    expect(parseConfig(toYaml(loaded), { publicDir, now })).toEqual(
+      parseConfig(source, { publicDir, now }),
+    );
   });
 });

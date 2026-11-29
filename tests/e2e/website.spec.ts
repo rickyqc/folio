@@ -185,6 +185,36 @@ test('blocks can be hidden or scheduled, and the share card follows the form', a
   await expect(card).toContainText('Coffee and type');
 });
 
+test('a newsletter signup comes from the address people already have', async ({ page }) => {
+  const builder = page.locator('.builder');
+  const preview = builder.locator('[data-preview]');
+  await builder.getByLabel('Name', { exact: true }).fill('Riley Chen');
+  await builder.getByRole('button', { name: '+ Add a newsletter signup' }).click();
+  const address = builder.getByLabel('Newsletter address');
+  await expect(address).toBeFocused();
+
+  await address.fill('https://example.com/news');
+  await address.blur();
+  await expect(
+    builder.getByText(/Paste your Buttondown, Kit, Mailchimp or Substack/),
+  ).toBeVisible();
+
+  await address.fill('rileyreads.substack.com');
+  await builder.getByLabel('Line above it (optional)').fill('Get my monthly letter');
+  await expect(builder.getByText(/Paste your Buttondown/)).toBeHidden();
+  await expect(preview.locator('.bp-signup')).toContainText('Get my monthly letter');
+  await expect(preview.locator('.bp-signup')).toContainText('Subscribe');
+
+  const yaml = await builder.locator('[data-yaml]').textContent();
+  expect(parseConfig(yaml ?? '', { publicDir }).blocks).toContainEqual(
+    expect.objectContaining({
+      type: 'signup',
+      action: 'https://rileyreads.substack.com/subscribe',
+      title: 'Get my monthly letter',
+    }),
+  );
+});
+
 test('the hero leads to the builder, and search engines get a sitemap', async ({
   page,
   request,

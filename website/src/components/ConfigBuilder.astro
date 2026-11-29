@@ -166,6 +166,9 @@ const platforms = Object.entries(PLATFORMS).map(([id, p]) => ({
         <button type="button" class="add" data-action="add-embed">
           + Add a video or song
         </button>
+        <button type="button" class="add" data-action="add-signup">
+          + Add a newsletter signup
+        </button>
       </div>
     </fieldset>
 
@@ -406,14 +409,33 @@ const platforms = Object.entries(PLATFORMS).map(([id, p]) => ({
   </div>
 </template>
 
-<template id="tpl-kept">
-  <div class="item item--header">
-    <p class="item-main item-note">
-      <span>
-        <b data-text="label"></b>
-      </span>
-      <small>Kept as is. Change it in folio.config.yaml on GitHub.</small>
-    </p>
+<template id="tpl-signup">
+  <div class="item item--link">
+    <div class="item-main">
+      <input
+        data-key="source"
+        aria-label="Newsletter address"
+        placeholder="Newsletter address, e.g. janepark.substack.com"
+        inputmode="url"
+      />
+      <div class="item-extra item-extra--even">
+        <input
+          data-key="title"
+          aria-label="Line above it (optional)"
+          placeholder="Line above it (optional)"
+        />
+        <input
+          data-key="button"
+          aria-label="Button text (optional)"
+          placeholder="Button: Subscribe"
+        />
+      </div>
+      <small class="hint">
+        Buttondown, Kit, Mailchimp or Substack. For Mailchimp,{' '}
+        <a href={`${CONFIG_DOCS_URL}#signup`}>here’s where to find it</a>.
+      </small>
+      <small class="error" aria-live="polite"></small>
+    </div>
     <div class="item-tools">
       <button type="button" class="icon-btn" data-action="up" aria-label="Move up">
         ↑
@@ -809,6 +831,22 @@ const platforms = Object.entries(PLATFORMS).map(([id, p]) => ({
     display: grid;
     grid-template-columns: minmax(0, 1fr) 64px;
     gap: 8px;
+  }
+
+  /* Phones: the line and button text stacked, so neither placeholder is cut off. */
+  .item-extra--even {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  @media (min-width: 600px) {
+    .item-extra--even {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 0.6fr);
+    }
+  }
+
+  .item-main .hint a {
+    color: inherit;
+    text-decoration: underline;
   }
 
   .emoji-input {
@@ -1481,6 +1519,42 @@ const platforms = Object.entries(PLATFORMS).map(([id, p]) => ({
     font-weight: 600;
     color: var(--p-muted);
     text-align: left;
+  }
+
+  .bp :global(.bp-signup) {
+    display: grid;
+    gap: 6px;
+  }
+
+  .bp :global(.bp-signup-title) {
+    margin: 0;
+    font-size: 12.5px;
+    font-weight: 600;
+    text-align: center;
+  }
+
+  .bp :global(.bp-signup-row) {
+    display: flex;
+    gap: 6px;
+    font-size: 12.5px;
+  }
+
+  .bp :global(.bp-signup-row span) {
+    flex: 1;
+    min-width: 0;
+    padding: 10px 12px;
+    border-radius: var(--p-radius);
+    background: var(--p-surface);
+    box-shadow: inset 0 0 0 1px var(--p-hairline);
+    color: var(--p-muted);
+  }
+
+  .bp :global(.bp-signup-row b) {
+    padding: 10px 14px;
+    border-radius: var(--p-radius);
+    background: var(--p-accent);
+    color: var(--p-on-accent);
+    font-weight: 600;
   }
 
   /* A scheduled block's dates, just above it. */
