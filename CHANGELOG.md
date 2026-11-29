@@ -33,6 +33,8 @@ Everything here is optional: your current `folio.config.yaml` keeps working as i
 
 ### The config builder
 
+- **Paste a list of links**, for example when moving from another link page: one per line, like `Shop my prints - https://…`. Profile links like `instagram.com/you` go under social accounts.
+- **Newsletter signups:** paste your Buttondown, Kit, Mailchimp or Substack address and the builder works out the rest.
 - **Load your current config** and change it there. Settings the builder has no fields for are kept as they were.
 - **Hide or schedule** links, headings and players, with date pickers. The builder adds your time zone for you.
 - **See your share card** as you type: the picture people get when you post your link.
@@ -47,6 +49,8 @@ Everything here is optional: your current `folio.config.yaml` keeps working as i
 - On phones narrower than about 375px, the signup form no longer makes the page zoom out.
 
 ### Updating an existing copy
+
+Update pull requests now list each workflow file that's new or changed, what it does, and a link to copy it from.
 
 Updates never change files in `.github/workflows/`, so two new workflow pieces need copying by hand from the [Folio repo](https://github.com/rickyqc/folio/tree/main/.github/workflows) if you want them:
 
